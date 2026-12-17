@@ -1,0 +1,15 @@
+alter table donors add column if not exists donations int default 0;
+alter table donors drop constraint if exists donors_phone_key;
+alter table donors drop constraint if exists donors_user_id_key;
+create unique index if not exists donors_user_name_uq on donors (user_id, lower(name));
+create table if not exists donor_photos (id uuid primary key default gen_random_uuid(), donor_id uuid unique references donors(id) on delete cascade, user_id uuid references auth.users(id) on delete cascade, photo text);
+alter table donor_photos enable row level security;
+drop policy if exists dp_owner on donor_photos;
+create policy dp_owner on donor_photos for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop policy if exists dp_admin on donor_photos;
+create policy dp_admin on donor_photos for all to authenticated using (is_admin()) with check (is_admin());
+drop function if exists update_me(text,text,text,text,text,date,boolean);
+drop function if exists update_me(text,text,text,text,text,date,boolean,int);
+drop function if exists update_me(uuid,text,text,text,text,text,date,boolean,int);
+create or replace function update_me(p_id uuid, p_name text, p_gender text, p_upazila text, p_area text, p_village text, p_last date, p_consent boolean, p_donations int) returns void language sql security definer set search_path=public as $$ update donors set name=p_name, gender=p_gender, upazila=p_upazila, area=p_area, village=p_village, last_donation=p_last, consent=p_consent, donations=p_donations where id=p_id and user_id=auth.uid() $$;
+grant execute on function update_me(uuid,text,text,text,text,text,date,boolean,int) to authenticated;
